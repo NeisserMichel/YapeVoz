@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.YapeVoz" parent="Theme.MaterialComponents.Light.NoActionBar">
-        <item name="colorPrimary">@color/yape_purple</item>
-        <item name="colorPrimaryVariant">@color/yape_purple_dark</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorSecondary">@color/yape_teal</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
-        <item name="android:statusBarColor">@color/yape_purple_dark</item>
+    <style name="Theme.YapeVoz" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#5B1A69</item>
     </style>
 </resources>

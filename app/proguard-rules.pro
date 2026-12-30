@@ -1,1 +1,1 @@
-# Reglas ProGuard para YapeVoz
+# Keep rules for YapeVoz

@@ -1,0 +1,92 @@
+package com.yapevoz.app.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Single source of truth for Yape payment history and user preferences.
+ */
+class YapeRepository(context: Context) {
+
+    private val dbHelper = YapeDatabaseHelper(context.applicationContext)
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _payments = MutableStateFlow<List<YapePayment>>(emptyList())
+    val payments: StateFlow<List<YapePayment>> = _payments.asStateFlow()
+
+    private val _isVoiceEnabled = MutableStateFlow(prefs.getBoolean(KEY_VOICE_ENABLED, true))
+    val isVoiceEnabled: StateFlow<Boolean> = _isVoiceEnabled.asStateFlow()
+
+    private val lock = Any()
+    private var lastSender: String? = null
+    private var lastAmountCents: Long = -1L
+    private var lastTimestampMillis: Long = 0L
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        synchronized(lock) {
+            _payments.value = dbHelper.getAllPayments()
+        }
+    }
+
+    fun setVoiceEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_VOICE_ENABLED, enabled).apply()
+        _isVoiceEnabled.value = enabled
+    }
+
+    /**
+     * Records an incoming Yape payment if it is not a rapid duplicate notification
+     * (Android/Yape can occasionally re-post the exact same notification within seconds).
+     * Returns the saved [YapePayment], or null if ignored as a duplicate.
+     */
+    fun recordPaymentIfNotDuplicate(
+        senderName: String,
+        amountCents: Long,
+        rawText: String,
+        timestampMillis: Long = System.currentTimeMillis()
+    ): YapePayment? {
+        synchronized(lock) {
+            val isDuplicate = lastSender != null &&
+                lastSender.equals(senderName, ignoreCase = true) &&
+                lastAmountCents == amountCents &&
+                (timestampMillis - lastTimestampMillis) in 0L..DUPLICATE_WINDOW_MS
+
+            if (isDuplicate) {
+                return null
+            }
+
+            lastSender = senderName
+            lastAmountCents = amountCents
+            lastTimestampMillis = timestampMillis
+
+            val saved = dbHelper.insertPayment(
+                YapePayment(
+                    senderName = senderName,
+                    amountCents = amountCents,
+                    timestampMillis = timestampMillis,
+                    rawText = rawText
+                )
+            )
+            _payments.value = listOf(saved) + _payments.value
+            return saved
+        }
+    }
+
+    fun clearHistory() {
+        synchronized(lock) {
+            dbHelper.clearAll()
+            _payments.value = emptyList()
+        }
+    }
+
+    companion object {
+        private const val PREFS_NAME = "yapevoz_prefs"
+        private const val KEY_VOICE_ENABLED = "voice_enabled"
+        private const val DUPLICATE_WINDOW_MS = 10_000L
+    }
+}
