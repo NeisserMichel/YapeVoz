@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es-PE">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YapeVoz — Aviso por voz automático para tus pagos de Yape en Android</title>
+  <meta name="description" content="Descarga YapeVoz para Android. Escucha en voz alta cuánto te yapearon y quién envió el pago al instante, con historial y total recaudado del día. 100% local y sin internet." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#inicio" class="brand" id="brand-logo">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+        </span>
+        <span>YapeVoz</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Navegación principal">
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#beneficios">Privacidad</a>
+        <a href="#instalacion">Instalación</a>
+      </nav>
+
+      <a
+        href="https://github.com/NeisserMichel/YapeVoz/releases/latest/download/YapeVoz.apk"
+        class="btn btn-primary btn-header"
+        id="header-download-btn"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        Descargar APK
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="inicio">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1>Escucha cada Yape al instante sin mirar el celular</h1>
+          <p class="hero-lead">
+            <strong>YapeVoz</strong> lee automáticamente las notificaciones oficiales de Yape en tu Android y anuncia en voz alta quién te pagó y el monto exacto, mientras lleva el total recaudado del día.
+          </p>
+
+          <div class="hero-actions">
+            <a
+              href="https://github.com/NeisserMichel/YapeVoz/releases/latest/download/YapeVoz.apk"
+              class="btn btn-primary"
+              id="hero-download-btn"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Descargar YapeVoz APK
+            </a>
+
+            <a
+              href="https://github.com/NeisserMichel/YapeVoz"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-secondary"
+              id="hero-github-btn"
+            >
+              Ver código en GitHub
+            </a>
+          </div>
+
+          <div class="hero-meta">
+            <span>Android 8.0 o superior</span>
+            <span>·</span>
+            <span>Versión 1.0.0</span>
+            <span>·</span>
+            <span>Gratis y código abierto</span>
+          </div>
+        </div>
+
+        <div class="phone-stage">
+          <div class="phone-frame" aria-label="Vista previa interactiva de la app YapeVoz">
+            <div class="phone-topbar">
+              <span class="phone-topbar-title">YapeVoz</span>
+              <span class="phone-status">Activo</span>
+            </div>
+            <div class="phone-body">
+              <div class="phone-summary">
+                <div class="phone-summary-label">Total recaudado hoy</div>
+                <div class="phone-summary-amount" id="demo-total">S/ 60.50</div>
+                <div class="phone-summary-count" id="demo-count">3 yapeos recibidos hoy</div>
+                <button type="button" class="phone-speak-btn" id="demo-simulate-btn">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  </svg>
+                  Simular un Yape y escuchar voz
+                </button>
+              </div>
+
+              <div class="phone-list" id="demo-list">
+                <div class="phone-item">
+                  <div class="phone-avatar">JP</div>
+                  <div class="phone-item-info">
+                    <div class="phone-item-name">Juan Pérez</div>
+                    <div class="phone-item-time">14:32</div>
+                  </div>
+                  <div class="phone-item-amount">+ S/ 25.00</div>
+                </div>
+                <div class="phone-item">
+                  <div class="phone-avatar">ML</div>
+                  <div class="phone-item-info">
+                    <div class="phone-item-name">María López</div>
+                    <div class="phone-item-time">13:18</div>
+                  </div>
+                  <div class="phone-item-amount">+ S/ 15.50</div>
+                </div>
+                <div class="phone-item">
+                  <div class="phone-avatar">CR</div>
+                  <div class="phone-item-info">
+                    <div class="phone-item-name">Carlos Ruiz</div>
+                    <div class="phone-item-time">11:05</div>
+                  </div>
+                  <div class="phone-item-amount">+ S/ 20.00</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="voice-caption" id="demo-caption" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="como-funciona">
+      <div class="container">
+        <div class="section-header">
+          <p class="section-kicker">Cómo funciona</p>
+          <h2>Pensada para negocios, bodegas y cobros rápidos</h2>
+          <p>No tienes que abrir Yape ni interrumpir lo que estás haciendo para confirmar que el pago llegó.</p>
+        </div>
+
+        <div class="steps-grid">
+          <article class="step-card">
+            <div class="step-number">1</div>
+            <h3>Detecta el pago oficial</h3>
+            <p>
+              YapeVoz escucha únicamente las notificaciones provenientes de la app oficial de Yape (<code>com.bcp.innovacxion.yapeapp</code>) e ignora promociones o pagos que tú envías.
+            </p>
+          </article>
+
+          <article class="step-card">
+            <div class="step-number">2</div>
+            <h3>Lo anuncia en voz alta</h3>
+            <p>
+              Usa el motor de voz en español de tu Android para decir claramente el nombre y monto exacto, por ejemplo: <em>"Juan Pérez te yapeó 25 soles"</em>.
+            </p>
+          </article>
+
+          <article class="step-card">
+            <div class="step-number">3</div>
+            <h3>Suma tu total del día</h3>
+            <p>
+              Cada pago se guarda automáticamente en un historial local con fecha, hora y el monto total recaudado hoy. Puedes repetir el audio de cualquier pago con un toque.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="beneficios">
+      <div class="container">
+        <div class="section-header">
+          <p class="section-kicker">Privacidad y control</p>
+          <h2>100% en tu celular, sin servidores externos</h2>
+          <p>Diseñada en Android nativo (Kotlin + Jetpack Compose) para ser liviana, confiable y transparente.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-item">
+            <span class="feature-tag">Sin internet requerido</span>
+            <h3>Tus datos nunca salen de tu teléfono</h3>
+            <p>
+              YapeVoz no tiene servidores, no envía tu historial a la nube y no te pide iniciar sesión ni ingresar tu clave de Yape. Todo se guarda en una base de datos SQLite local.
+            </p>
+          </article>
+
+          <article class="feature-item">
+            <span class="feature-tag">Antiduplicados</span>
+            <h3>Evita anuncios repetidos</h3>
+            <p>
+              Si Android actualiza la misma notificación dos veces seguidas, la app filtra el duplicado automáticamente para no leer ni sumar el mismo pago dos veces.
+            </p>
+          </article>
+
+          <article class="feature-item">
+            <span class="feature-tag">Cola de voz</span>
+            <h3>No pierde pagos seguidos</h3>
+            <p>
+              Si dos clientes te yapean casi al mismo tiempo, los avisos se encolan y se leen uno tras otro sin cortarse.
+            </p>
+          </article>
+
+          <article class="feature-item">
+            <span class="feature-tag">Control instantáneo</span>
+            <h3>Activa o pausa cuando quieras</h3>
+            <p>
+              Con un solo interruptor en la pantalla principal puedes silenciar temporalmente los avisos por voz sin perder el registro del historial diario.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="instalacion">
+      <div class="container">
+        <div class="section-header">
+          <p class="section-kicker">Guía de instalación</p>
+          <h2>Instala YapeVoz en 2 minutos</h2>
+          <p>Al ser una app independiente distribuida directamente por GitHub, sigue estos pasos la primera vez:</p>
+        </div>
+
+        <div class="install-list">
+          <div class="accordion-item" data-open="true">
+            <button type="button" class="accordion-trigger" id="faq-install-btn" aria-expanded="true">
+              <span>1. Descargar e instalar el archivo APK</span>
+              <svg class="accordion-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            </button>
+            <div class="accordion-panel">
+              <ol>
+                <li>Toca el botón <strong>Descargar YapeVoz APK</strong> en esta página.</li>
+                <li>Abre el archivo desde tu app de <strong>Archivos / Descargas</strong> (evita abrirlo directamente desde WhatsApp).</li>
+                <li>Si Android te pregunta, habilita <strong>Permitir instalar apps desconocidas</strong> para tu navegador o gestor de archivos.</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="accordion-item" data-open="false">
+            <button type="button" class="accordion-trigger" id="faq-protect-btn" aria-expanded="false">
+              <span>2. ¿Qué hacer si Google Play Protect bloquea la instalación?</span>
+              <svg class="accordion-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            </button>
+            <div class="accordion-panel">
+              <p>
+                Como YapeVoz usa el permiso de lectura de notificaciones para leer los avisos de Yape y se instala fuera de Google Play Store, Play Protect puede mostrar un bloqueo preventivo. Para instalarla:
+              </p>
+              <ol>
+                <li>Abre <strong>Google Play Store → tu foto de perfil → Play Protect → ⚙ Ajustes</strong>.</li>
+                <li>Desactiva temporalmente <strong>"Analizar las apps con Play Protect"</strong>.</li>
+                <li>Instala <code>YapeVoz.apk</code> y vuelve a activar Play Protect inmediatamente después.</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="accordion-item" data-open="false">
+            <button type="button" class="accordion-trigger" id="faq-permission-btn" aria-expanded="false">
+              <span>3. Activar el permiso de notificaciones (Android 13+)</span>
+              <svg class="accordion-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            </button>
+            <div class="accordion-panel">
+              <ol>
+                <li>Abre <strong>YapeVoz</strong> y toca el botón <strong>Activar permiso</strong>.</li>
+                <li>Si en Android 13 o superior el interruptor aparece bloqueado como <em>"Ajuste restringido"</em>, ve a <strong>Ajustes → Aplicaciones → YapeVoz → menú (⋮) arriba a la derecha → Permitir ajustes restringidos</strong>.</li>
+                <li>Vuelve a <strong>Acceso a notificaciones</strong>, activa <strong>YapeVoz</strong> y toca <strong>Probar voz</strong> para confirmar el volumen.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="cta-box">
+          <div class="cta-copy">
+            <h2>Empieza a escuchar tus Yapes hoy mismo</h2>
+            <p>Descarga la última versión compilada para Android o revisa el código fuente completo en GitHub.</p>
+          </div>
+          <a
+            href="https://github.com/NeisserMichel/YapeVoz/releases/latest/download/YapeVoz.apk"
+            class="btn btn-white"
+            id="footer-download-btn"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            Descargar YapeVoz APK
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>YapeVoz · Proyecto independiente de código abierto. No afiliado oficialmente a Yape ni al BCP.</p>
+      <div class="footer-links">
+        <a href="https://github.com/NeisserMichel/YapeVoz" target="_blank" rel="noopener noreferrer">Repositorio GitHub</a>
+        <a href="https://github.com/NeisserMichel/YapeVoz/releases" target="_blank" rel="noopener noreferrer">Versiones (Releases)</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
