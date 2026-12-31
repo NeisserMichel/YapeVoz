@@ -1,5 +1,6 @@
 package com.yapevoz.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,11 +19,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Face3
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -62,6 +67,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yapevoz.app.data.YapePayment
 import com.yapevoz.app.data.YapeRepository
+import com.yapevoz.app.tts.VoiceGender
+import com.yapevoz.app.tts.VoicePreset
 import com.yapevoz.app.tts.YapeVoiceAnnouncer
 import com.yapevoz.app.ui.theme.CardWhite
 import com.yapevoz.app.ui.theme.SurfaceLight
@@ -92,6 +99,7 @@ fun YapeVozScreen(
     val context = LocalContext.current
     val payments by repository.payments.collectAsStateWithLifecycle()
     val isVoiceEnabled by repository.isVoiceEnabled.collectAsStateWithLifecycle()
+    val selectedVoicePreset by repository.selectedVoicePreset.collectAsStateWithLifecycle()
 
     var hasNotificationPermission by remember {
         mutableStateOf(NotificationPermissionUtils.isNotificationListenerEnabled(context))
@@ -173,12 +181,20 @@ fun YapeVozScreen(
                     todayTotalCents = todayTotalCents,
                     todayCount = todayPayments.size,
                     isVoiceEnabled = isVoiceEnabled,
+                    selectedVoicePreset = selectedVoicePreset,
                     onToggleVoice = { repository.setVoiceEnabled(it) },
                     onTestVoice = {
-                        voiceAnnouncer.announceYape(
-                            senderName = "Juan Pérez",
-                            amountCents = 2500L
-                        )
+                        voiceAnnouncer.previewPreset(selectedVoicePreset)
+                    }
+                )
+            }
+
+            item(key = "voice_selector_card") {
+                VoiceSelectorCard(
+                    selectedPreset = selectedVoicePreset,
+                    onSelectPreset = { preset ->
+                        repository.setVoicePreset(preset)
+                        voiceAnnouncer.previewPreset(preset)
                     }
                 )
             }
@@ -233,7 +249,8 @@ fun YapeVozScreen(
                         onReplay = {
                             voiceAnnouncer.announceYape(
                                 senderName = payment.senderName,
-                                amountCents = payment.amountCents
+                                amountCents = payment.amountCents,
+                                preset = selectedVoicePreset
                             )
                         }
                     )
@@ -263,6 +280,157 @@ fun YapeVozScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun VoiceSelectorCard(
+    selectedPreset: VoicePreset,
+    onSelectPreset: (VoicePreset) -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = CardWhite),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Tipo de voz",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(YapeMintSoft)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = selectedPreset.displayName,
+                        color = YapePurple,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Toca una opción para elegirla y escuchar una muestra",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            VoiceGenderSection(
+                gender = VoiceGender.FEMALE,
+                presets = VoicePreset.byGender(VoiceGender.FEMALE),
+                selectedPreset = selectedPreset,
+                onSelectPreset = onSelectPreset
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            VoiceGenderSection(
+                gender = VoiceGender.MALE,
+                presets = VoicePreset.byGender(VoiceGender.MALE),
+                selectedPreset = selectedPreset,
+                onSelectPreset = onSelectPreset
+            )
+        }
+    }
+}
+
+@Composable
+private fun VoiceGenderSection(
+    gender: VoiceGender,
+    presets: List<VoicePreset>,
+    selectedPreset: VoicePreset,
+    onSelectPreset: (VoicePreset) -> Unit
+) {
+    val icon = if (gender == VoiceGender.FEMALE) Icons.Default.Face3 else Icons.Default.Face
+
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = YapePurple,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = gender.label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            presets.forEach { preset ->
+                val isSelected = preset == selectedPreset
+                val bgColor = if (isSelected) Color(0xFFF5EBF7) else SurfaceLight
+                val borderColor = if (isSelected) YapePurple else Color(0xFFE2DCE6)
+
+                Surface(
+                    onClick = { onSelectPreset(preset) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = bgColor,
+                    border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = preset.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) YapePurple else TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = preset.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (isSelected) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = "Seleccionada",
+                                tint = YapePurple,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -336,6 +504,7 @@ private fun DailySummaryCard(
     todayTotalCents: Long,
     todayCount: Int,
     isVoiceEnabled: Boolean,
+    selectedVoicePreset: VoicePreset,
     onToggleVoice: (Boolean) -> Unit,
     onTestVoice: () -> Unit
 ) {
@@ -427,19 +596,19 @@ private fun DailySummaryCard(
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = Color.White
                     ),
-                    border = androidx.compose.foundation.BorderStroke(
+                    border = BorderStroke(
                         width = 1.dp,
                         color = Color.White.copy(alpha = 0.5f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
-                        imageVector = Icons.Default.VolumeUp,
+                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Probar voz (\"Juan Pérez te yapeó 25 soles\")")
+                    Text("Probar voz (${selectedVoicePreset.displayName})")
                 }
             }
         }
@@ -519,7 +688,7 @@ private fun YapePaymentRow(
 
             IconButton(onClick = onReplay) {
                 Icon(
-                    imageVector = Icons.Default.VolumeUp,
+                    imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                     contentDescription = "Repetir aviso por voz",
                     tint = YapePurple
                 )

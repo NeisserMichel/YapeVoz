@@ -1,6 +1,7 @@
 package com.yapevoz.app.data
 
 import android.content.Context
+import com.yapevoz.app.tts.VoicePreset
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,6 +19,11 @@ class YapeRepository(context: Context) {
 
     private val _isVoiceEnabled = MutableStateFlow(prefs.getBoolean(KEY_VOICE_ENABLED, true))
     val isVoiceEnabled: StateFlow<Boolean> = _isVoiceEnabled.asStateFlow()
+
+    private val _selectedVoicePreset = MutableStateFlow(
+        VoicePreset.fromId(prefs.getString(KEY_VOICE_PRESET, VoicePreset.FEMALE_WARM.id))
+    )
+    val selectedVoicePreset: StateFlow<VoicePreset> = _selectedVoicePreset.asStateFlow()
 
     private val lock = Any()
     private var lastSender: String? = null
@@ -37,6 +43,11 @@ class YapeRepository(context: Context) {
     fun setVoiceEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_VOICE_ENABLED, enabled).apply()
         _isVoiceEnabled.value = enabled
+    }
+
+    fun setVoicePreset(preset: VoicePreset) {
+        prefs.edit().putString(KEY_VOICE_PRESET, preset.id).apply()
+        _selectedVoicePreset.value = preset
     }
 
     /**
@@ -87,6 +98,7 @@ class YapeRepository(context: Context) {
     companion object {
         private const val PREFS_NAME = "yapevoz_prefs"
         private const val KEY_VOICE_ENABLED = "voice_enabled"
+        private const val KEY_VOICE_PRESET = "voice_preset"
         private const val DUPLICATE_WINDOW_MS = 10_000L
     }
 }

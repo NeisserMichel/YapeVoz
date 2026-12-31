@@ -41,7 +41,8 @@ class YapeNotificationListenerService : NotificationListenerService() {
         if (app.repository.isVoiceEnabled.value) {
             app.voiceAnnouncer.announceYape(
                 senderName = saved.senderName,
-                amountCents = saved.amountCents
+                amountCents = saved.amountCents,
+                preset = app.repository.selectedVoicePreset.value
             )
         }
     }
