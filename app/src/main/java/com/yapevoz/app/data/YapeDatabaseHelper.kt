@@ -19,7 +19,8 @@ class YapeDatabaseHelper(context: Context) : SQLiteOpenHelper(
                 $COL_SENDER TEXT NOT NULL,
                 $COL_AMOUNT_CENTS INTEGER NOT NULL,
                 $COL_TIMESTAMP INTEGER NOT NULL,
-                $COL_RAW_TEXT TEXT NOT NULL DEFAULT ''
+                $COL_RAW_TEXT TEXT NOT NULL DEFAULT '',
+                $COL_SOURCE TEXT NOT NULL DEFAULT 'YAPE'
             )
             """.trimIndent()
         )
@@ -27,7 +28,9 @@ class YapeDatabaseHelper(context: Context) : SQLiteOpenHelper(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Future migrations go here
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE $TABLE_PAYMENTS ADD COLUMN $COL_SOURCE TEXT NOT NULL DEFAULT 'YAPE'")
+        }
     }
 
     fun insertPayment(payment: YapePayment): YapePayment {
@@ -36,6 +39,7 @@ class YapeDatabaseHelper(context: Context) : SQLiteOpenHelper(
             put(COL_AMOUNT_CENTS, payment.amountCents)
             put(COL_TIMESTAMP, payment.timestampMillis)
             put(COL_RAW_TEXT, payment.rawText)
+            put(COL_SOURCE, payment.source.name)
         }
         val id = writableDatabase.insert(TABLE_PAYMENTS, null, values)
         return payment.copy(id = id)
@@ -45,7 +49,7 @@ class YapeDatabaseHelper(context: Context) : SQLiteOpenHelper(
         val result = mutableListOf<YapePayment>()
         readableDatabase.query(
             TABLE_PAYMENTS,
-            arrayOf(COL_ID, COL_SENDER, COL_AMOUNT_CENTS, COL_TIMESTAMP, COL_RAW_TEXT),
+            arrayOf(COL_ID, COL_SENDER, COL_AMOUNT_CENTS, COL_TIMESTAMP, COL_RAW_TEXT, COL_SOURCE),
             null,
             null,
             null,
@@ -59,7 +63,8 @@ class YapeDatabaseHelper(context: Context) : SQLiteOpenHelper(
                         senderName = cursor.getString(1),
                         amountCents = cursor.getLong(2),
                         timestampMillis = cursor.getLong(3),
-                        rawText = cursor.getString(4)
+                        rawText = cursor.getString(4),
+                        source = PaymentSource.fromName(cursor.getString(5))
                     )
                 )
             }
@@ -73,7 +78,7 @@ class YapeDatabaseHelper(context: Context) : SQLiteOpenHelper(
 
     companion object {
         private const val DATABASE_NAME = "yapevoz.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
 
         private const val TABLE_PAYMENTS = "yape_payments"
         private const val COL_ID = "id"
@@ -81,5 +86,6 @@ class YapeDatabaseHelper(context: Context) : SQLiteOpenHelper(
         private const val COL_AMOUNT_CENTS = "amount_cents"
         private const val COL_TIMESTAMP = "timestamp_millis"
         private const val COL_RAW_TEXT = "raw_text"
+        private const val COL_SOURCE = "source"
     }
 }

@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Single source of truth for Yape payment history and user preferences.
+ * Single source of truth for Yape/Plin payment history and user preferences.
  */
 class YapeRepository(context: Context) {
 
@@ -20,6 +20,12 @@ class YapeRepository(context: Context) {
     private val _isVoiceEnabled = MutableStateFlow(prefs.getBoolean(KEY_VOICE_ENABLED, true))
     val isVoiceEnabled: StateFlow<Boolean> = _isVoiceEnabled.asStateFlow()
 
+    private val _isPlinEnabled = MutableStateFlow(prefs.getBoolean(KEY_PLIN_ENABLED, true))
+    val isPlinEnabled: StateFlow<Boolean> = _isPlinEnabled.asStateFlow()
+
+    private val _isBackgroundModeEnabled = MutableStateFlow(prefs.getBoolean(KEY_BACKGROUND_MODE, false))
+    val isBackgroundModeEnabled: StateFlow<Boolean> = _isBackgroundModeEnabled.asStateFlow()
+
     private val _selectedVoicePreset = MutableStateFlow(
         VoicePreset.fromId(prefs.getString(KEY_VOICE_PRESET, VoicePreset.FEMALE_WARM.id))
     )
@@ -28,6 +34,7 @@ class YapeRepository(context: Context) {
     private val lock = Any()
     private var lastSender: String? = null
     private var lastAmountCents: Long = -1L
+    private var lastSource: PaymentSource? = null
     private var lastTimestampMillis: Long = 0L
 
     init {
@@ -45,26 +52,37 @@ class YapeRepository(context: Context) {
         _isVoiceEnabled.value = enabled
     }
 
+    fun setPlinEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PLIN_ENABLED, enabled).apply()
+        _isPlinEnabled.value = enabled
+    }
+
+    fun setBackgroundModeEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_BACKGROUND_MODE, enabled).apply()
+        _isBackgroundModeEnabled.value = enabled
+    }
+
     fun setVoicePreset(preset: VoicePreset) {
         prefs.edit().putString(KEY_VOICE_PRESET, preset.id).apply()
         _selectedVoicePreset.value = preset
     }
 
     /**
-     * Records an incoming Yape payment if it is not a rapid duplicate notification
-     * (Android/Yape can occasionally re-post the exact same notification within seconds).
+     * Records an incoming Yape or Plin payment if it is not a rapid duplicate notification.
      * Returns the saved [YapePayment], or null if ignored as a duplicate.
      */
     fun recordPaymentIfNotDuplicate(
         senderName: String,
         amountCents: Long,
         rawText: String,
+        source: PaymentSource = PaymentSource.YAPE,
         timestampMillis: Long = System.currentTimeMillis()
     ): YapePayment? {
         synchronized(lock) {
             val isDuplicate = lastSender != null &&
                 lastSender.equals(senderName, ignoreCase = true) &&
                 lastAmountCents == amountCents &&
+                lastSource == source &&
                 (timestampMillis - lastTimestampMillis) in 0L..DUPLICATE_WINDOW_MS
 
             if (isDuplicate) {
@@ -73,6 +91,7 @@ class YapeRepository(context: Context) {
 
             lastSender = senderName
             lastAmountCents = amountCents
+            lastSource = source
             lastTimestampMillis = timestampMillis
 
             val saved = dbHelper.insertPayment(
@@ -80,7 +99,8 @@ class YapeRepository(context: Context) {
                     senderName = senderName,
                     amountCents = amountCents,
                     timestampMillis = timestampMillis,
-                    rawText = rawText
+                    rawText = rawText,
+                    source = source
                 )
             )
             _payments.value = listOf(saved) + _payments.value
@@ -98,6 +118,8 @@ class YapeRepository(context: Context) {
     companion object {
         private const val PREFS_NAME = "yapevoz_prefs"
         private const val KEY_VOICE_ENABLED = "voice_enabled"
+        private const val KEY_PLIN_ENABLED = "plin_enabled"
+        private const val KEY_BACKGROUND_MODE = "background_mode_enabled"
         private const val KEY_VOICE_PRESET = "voice_preset"
         private const val DUPLICATE_WINDOW_MS = 10_000L
     }

@@ -1,54 +1,83 @@
 package com.yapevoz.app.domain
 
+import com.yapevoz.app.data.PaymentSource
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale
 
 /**
- * Result of parsing an incoming Yape notification.
+ * Result of parsing an incoming Yape or Plin notification.
  */
 data class ParsedYape(
     val senderName: String,
-    val amountCents: Long
+    val amountCents: Long,
+    val source: PaymentSource = PaymentSource.YAPE
 )
 
 /**
- * Pure Kotlin parser for official Yape (Peru) Android notifications and Spanish TTS formatter.
+ * Pure Kotlin parser for official Yape and Plin (Peru) Android notifications
+ * and natural Spanish TTS formatter.
  */
 object YapeNotificationParser {
 
     const val YAPE_PACKAGE_NAME = "com.bcp.innovacxion.yapeapp"
 
+    // Official Peruvian bank apps that deliver Plin payment notifications
+    val PLIN_PACKAGE_NAMES: Set<String> = setOf(
+        "pe.com.interbank.mobilebanking",
+        "com.bbva.nxt_peru",
+        "pe.com.scotiabank.blpm.android.client",
+        "com.banbif.bancamovil"
+    )
+
     private val OUTGOING_KEYWORDS = listOf(
         "yapeaste",
+        "plineaste",
         "enviaste",
         "pagaste",
         "tu pago",
         "has yapeado",
+        "has plineado",
         "realizaste un pago",
+        "transferiste",
         "compra con"
     )
 
-    // Pattern 1: "[Yape! ]<Nombre> te envió un pago por S/ <monto>..."
+    private const val AMOUNT_PATTERN = """([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)"""
+
+    // Yape Pattern 1: "[Yape! ]<Nombre> te envió un pago por S/ <monto>..."
     private val SENT_PAYMENT_REGEX = Regex(
-        pattern = """^(?:¡?yape!?\s*[-:]*\s*)?(.+?)\s+te\s+envi[oó]\s+un\s+pago\s+por\s+s/\.?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)""",
+        pattern = """^(?:¡?yape!?\s*[-:]*\s*)?(.+?)\s+te\s+envi[oó]\s+(?:un\s+)?(?:pago|plin)\s+por\s+s/\.?\s*$AMOUNT_PATTERN""",
         option = RegexOption.IGNORE_CASE
     )
 
-    // Pattern 2: "[Yape! ]<Nombre> te yapeó S/ <monto>..."
+    // Yape Pattern 2: "[Yape! ]<Nombre> te yapeó S/ <monto>..."
     private val DIRECT_YAPEO_REGEX = Regex(
-        pattern = """^(?:¡?yape!?\s*[-:]*\s*)?(.+?)\s+te\s+yape[oó]\s+(?:por\s+)?s/\.?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)""",
+        pattern = """^(?:¡?yape!?\s*[-:]*\s*)?(.+?)\s+te\s+yape[oó]\s+(?:por\s+)?s/\.?\s*$AMOUNT_PATTERN""",
         option = RegexOption.IGNORE_CASE
     )
 
-    // Pattern 3: "Recibiste un yapeo de <Nombre> por S/ <monto>..." or "Recibiste S/ <monto> de <Nombre>"
+    // Plin Pattern 1: "<Nombre> te plineó S/ <monto>" / "<Nombre> te ha plineado S/ <monto>"
+    private val DIRECT_PLIN_REGEX = Regex(
+        pattern = """^(?:¡?plin!?\s*[-:]*\s*)?(.+?)\s+te\s+(?:pline[oó]|ha\s+plineado|envi[oó]\s+s/\.?\s*)\s*(?:por\s+)?(?:s/\.?\s*)?$AMOUNT_PATTERN""",
+        option = RegexOption.IGNORE_CASE
+    )
+
+    // Pattern 3: "Recibiste un yapeo/plin/pago de <Nombre> por S/ <monto>..."
     private val RECEIVED_FROM_REGEX = Regex(
-        pattern = """recibiste\s+(?:un\s+)?(?:yapeo|pago)\s+de\s+(.+?)\s+por\s+s/\.?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)""",
+        pattern = """recibiste\s+(?:un\s+)?(?:yapeo|plin|pago)\s+de\s+(.+?)\s+por\s+s/\.?\s*$AMOUNT_PATTERN""",
         option = RegexOption.IGNORE_CASE
     )
 
+    // Pattern 4: "Recibiste S/ <monto> de <Nombre>..." (common in Interbank / BBVA Plin)
     private val RECEIVED_AMOUNT_FIRST_REGEX = Regex(
-        pattern = """recibiste\s+s/\.?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)\s+de\s+([^.\n!]+)""",
+        pattern = """recibiste\s+s/\.?\s*$AMOUNT_PATTERN\s+(?:por\s+plin\s+)?de\s+([^.\n!]+)""",
+        option = RegexOption.IGNORE_CASE
+    )
+
+    // Plin Pattern 5: "<Nombre> te envió S/ <monto> por Plin"
+    private val SENT_AMOUNT_PLIN_REGEX = Regex(
+        pattern = """^(?:¡?plin!?\s*[-:]*\s*)?(.+?)\s+te\s+envi[oó]\s+s/\.?\s*$AMOUNT_PATTERN""",
         option = RegexOption.IGNORE_CASE
     )
 
@@ -56,11 +85,27 @@ object YapeNotificationParser {
         return packageName == YAPE_PACKAGE_NAME
     }
 
+    fun isPlinPackage(packageName: String?): Boolean {
+        return packageName != null && packageName in PLIN_PACKAGE_NAMES
+    }
+
+    fun resolvePaymentSource(packageName: String?): PaymentSource? {
+        return when {
+            isYapePackage(packageName) -> PaymentSource.YAPE
+            isPlinPackage(packageName) -> PaymentSource.PLIN
+            else -> null
+        }
+    }
+
     /**
-     * Parses the title and body of a Yape notification.
-     * Returns null if it is not an incoming Yape payment (e.g. promo or outgoing payment).
+     * Parses the title and body of a Yape or Plin notification.
+     * Returns null if it is not an incoming payment (e.g. promo or outgoing transfer).
      */
-    fun parse(title: String?, body: String?): ParsedYape? {
+    fun parse(
+        title: String?,
+        body: String?,
+        source: PaymentSource = PaymentSource.YAPE
+    ): ParsedYape? {
         val cleanBody = body?.trim().orEmpty()
         val cleanTitle = title?.trim().orEmpty()
         if (cleanBody.isEmpty() && cleanTitle.isEmpty()) return null
@@ -70,8 +115,11 @@ object YapeNotificationParser {
             return null
         }
 
-        // Try parsing body first (standard Yape format puts sender + amount in text/bigText),
-        // then fallback to title + body combined.
+        // For bank apps (Plin), require "plin" mention so we ignore unrelated bank alerts
+        if (source == PaymentSource.PLIN && !combinedForCheck.contains("plin")) {
+            return null
+        }
+
         val candidates = listOf(cleanBody, "$cleanTitle $cleanBody".trim()).filter { it.isNotEmpty() }
 
         for (candidate in candidates) {
@@ -81,7 +129,7 @@ object YapeNotificationParser {
                 val sender = normalizeSenderName(match.groupValues[1])
                 val cents = parseAmountToCents(match.groupValues[2])
                 if (sender.isNotEmpty() && cents != null && cents > 0L) {
-                    return ParsedYape(senderName = sender, amountCents = cents)
+                    return ParsedYape(senderName = sender, amountCents = cents, source = source)
                 }
             }
 
@@ -89,7 +137,25 @@ object YapeNotificationParser {
                 val sender = normalizeSenderName(match.groupValues[1])
                 val cents = parseAmountToCents(match.groupValues[2])
                 if (sender.isNotEmpty() && cents != null && cents > 0L) {
-                    return ParsedYape(senderName = sender, amountCents = cents)
+                    return ParsedYape(senderName = sender, amountCents = cents, source = source)
+                }
+            }
+
+            if (source == PaymentSource.PLIN) {
+                SENT_AMOUNT_PLIN_REGEX.find(normalized)?.let { match ->
+                    val sender = normalizeSenderName(match.groupValues[1])
+                    val cents = parseAmountToCents(match.groupValues[2])
+                    if (sender.isNotEmpty() && cents != null && cents > 0L) {
+                        return ParsedYape(senderName = sender, amountCents = cents, source = source)
+                    }
+                }
+
+                DIRECT_PLIN_REGEX.find(normalized)?.let { match ->
+                    val sender = normalizeSenderName(match.groupValues[1])
+                    val cents = parseAmountToCents(match.groupValues[2])
+                    if (sender.isNotEmpty() && cents != null && cents > 0L) {
+                        return ParsedYape(senderName = sender, amountCents = cents, source = source)
+                    }
                 }
             }
 
@@ -97,15 +163,17 @@ object YapeNotificationParser {
                 val sender = normalizeSenderName(match.groupValues[1])
                 val cents = parseAmountToCents(match.groupValues[2])
                 if (sender.isNotEmpty() && cents != null && cents > 0L) {
-                    return ParsedYape(senderName = sender, amountCents = cents)
+                    return ParsedYape(senderName = sender, amountCents = cents, source = source)
                 }
             }
 
             RECEIVED_AMOUNT_FIRST_REGEX.find(normalized)?.let { match ->
                 val cents = parseAmountToCents(match.groupValues[1])
-                val sender = normalizeSenderName(match.groupValues[2])
+                val rawSender = match.groupValues[2]
+                    .replace(Regex("""\s+(?:por|v[ií]a|con)\s+plin.*$""", RegexOption.IGNORE_CASE), "")
+                val sender = normalizeSenderName(rawSender)
                 if (sender.isNotEmpty() && cents != null && cents > 0L) {
-                    return ParsedYape(senderName = sender, amountCents = cents)
+                    return ParsedYape(senderName = sender, amountCents = cents, source = source)
                 }
             }
         }
@@ -114,13 +182,22 @@ object YapeNotificationParser {
     }
 
     /**
-     * Builds the natural Spanish spoken announcement requested by the user:
-     * e.g. "Juan Pérez te yapeó 25 soles" or "Juan Pérez te yapeó 25 soles con 50 céntimos".
+     * Builds the natural Spanish spoken announcement:
+     * - Yape: "Juan Pérez te yapeó 25 soles"
+     * - Plin: "Juan Pérez te plineó 25 soles"
      */
-    fun buildAnnouncementText(senderName: String, amountCents: Long): String {
+    fun buildAnnouncementText(
+        senderName: String,
+        amountCents: Long,
+        source: PaymentSource = PaymentSource.YAPE
+    ): String {
         val cleanName = normalizeSenderName(senderName).ifEmpty { "Alguien" }
         val amountText = formatAmountForSpeech(amountCents)
-        return "$cleanName te yapeó $amountText"
+        val verb = when (source) {
+            PaymentSource.YAPE -> "te yapeó"
+            PaymentSource.PLIN -> "te plineó"
+        }
+        return "$cleanName $verb $amountText"
     }
 
     fun formatAmountForSpeech(amountCents: Long): String {
@@ -151,13 +228,13 @@ object YapeNotificationParser {
     internal fun normalizeSenderName(raw: String): String {
         val stripped = raw
             .replace(Regex("""^(?:confirmaci[oó]n\s+de\s+pago\s*[-:]*\s*)""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""^(?:¡?yape!?\s*[-:]*\s*)""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""^(?:¡?(?:yape|plin)!?\s*[-:]*\s*)""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""^(?:interbank|bbva|scotiabank|banbif)\s*[-:]*\s*""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""\s+"""), " ")
             .trim(' ', '-', ':', '.', ',', '¡', '!')
 
         if (stripped.isEmpty()) return ""
 
-        // Convert ALL-CAPS names (common in Peruvian bank records) to Title Case so TTS reads them naturally.
         val localePe = Locale("es", "PE")
         val letters = stripped.filter { it.isLetter() }
         val isAllUpper = letters.isNotEmpty() && letters.all { it.isUpperCase() }

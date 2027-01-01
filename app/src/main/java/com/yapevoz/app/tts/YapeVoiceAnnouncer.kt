@@ -66,9 +66,10 @@ class YapeVoiceAnnouncer(context: Context) : TextToSpeech.OnInitListener {
     fun announceYape(
         senderName: String,
         amountCents: Long,
-        preset: VoicePreset = VoicePreset.FEMALE_WARM
+        preset: VoicePreset = VoicePreset.FEMALE_WARM,
+        source: com.yapevoz.app.data.PaymentSource = com.yapevoz.app.data.PaymentSource.YAPE
     ) {
-        val message = YapeNotificationParser.buildAnnouncementText(senderName, amountCents)
+        val message = YapeNotificationParser.buildAnnouncementText(senderName, amountCents, source)
         speak(text = message, preset = preset, flushQueue = false)
     }
 

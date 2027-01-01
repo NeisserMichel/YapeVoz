@@ -89,4 +89,39 @@ class YapeNotificationParserTest {
             )
         )
     }
+
+    @Test
+    fun `parses incoming Plin notifications and ignores non-Plin bank alerts`() {
+        val plin1 = YapeNotificationParser.parse(
+            title = "Plin",
+            body = "Recibiste S/ 32.50 de Rosa Chávez por Plin",
+            source = com.yapevoz.app.data.PaymentSource.PLIN
+        )
+        assertNotNull(plin1)
+        assertEquals("Rosa Chávez", plin1!!.senderName)
+        assertEquals(3250L, plin1.amountCents)
+        assertEquals(com.yapevoz.app.data.PaymentSource.PLIN, plin1.source)
+        assertEquals(
+            "Rosa Chávez te plineó 32 soles con 50 céntimos",
+            YapeNotificationParser.buildAnnouncementText(plin1.senderName, plin1.amountCents, plin1.source)
+        )
+
+        val plin2 = YapeNotificationParser.parse(
+            title = "Interbank",
+            body = "Diego Quispe te plineó S/ 18.00",
+            source = com.yapevoz.app.data.PaymentSource.PLIN
+        )
+        assertNotNull(plin2)
+        assertEquals("Diego Quispe", plin2!!.senderName)
+        assertEquals(1800L, plin2.amountCents)
+
+        // Unrelated bank notification without "Plin" must be ignored
+        assertNull(
+            YapeNotificationParser.parse(
+                title = "Interbank",
+                body = "Recibiste S/ 500.00 en tu cuenta de ahorros",
+                source = com.yapevoz.app.data.PaymentSource.PLIN
+            )
+        )
+    }
 }
