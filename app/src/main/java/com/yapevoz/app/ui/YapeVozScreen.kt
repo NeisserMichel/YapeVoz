@@ -192,7 +192,7 @@ fun YapeVozScreen(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "YapeVoz",
+                            text = "Ya Cobré",
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
@@ -380,10 +380,10 @@ fun YapeVozScreen(
             title = { Text("Permiso de Acceso a Notificaciones") },
             text = {
                 Text(
-                    "Para anunciar tus pagos en voz alta, YapeVoz necesita permiso de Acceso a Notificaciones.\n\n" +
+                    "Para anunciar tus pagos en voz alta, Ya Cobré necesita permiso de Acceso a Notificaciones.\n\n" +
                         "• Solo lee notificaciones de pagos recibidos de Yape y Plin.\n" +
                         "• Todos los datos permanecen 100% locales en tu dispositivo (no se envían a internet).\n" +
-                        "• YapeVoz es una app independiente, no afiliada a Yape/BCP ni a Plin."
+                        "• Ya Cobré es una app independiente, no afiliada a Yape/BCP ni a Plin."
                 )
             },
             confirmButton = {
@@ -887,7 +887,7 @@ private fun PermissionRequiredCard(onRequestPermission: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Para leer automáticamente cuando te yapean o plinean, activa \"YapeVoz\" en Acceso a notificaciones.",
+                text = "Para leer automáticamente cuando te yapean o plinean, activa \"Ya Cobré\" en Acceso a notificaciones.",
                 color = WarningAmberText,
                 style = MaterialTheme.typography.bodySmall
             )

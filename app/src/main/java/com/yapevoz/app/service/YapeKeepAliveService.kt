@@ -51,7 +51,7 @@ class YapeKeepAliveService : Service() {
 
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "YapeVoz en segundo plano",
+            "Ya Cobré en segundo plano",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
             description = "Mantiene activo el aviso por voz de pagos Yape y Plin con la pantalla apagada."
@@ -73,7 +73,7 @@ class YapeKeepAliveService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("YapeVoz siempre activo")
+            .setContentTitle("Ya Cobré siempre activo")
             .setContentText("Escuchando pagos de Yape y Plin en segundo plano")
             .setOngoing(true)
             .setSilent(true)
