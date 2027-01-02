@@ -153,5 +153,35 @@ class YapeNotificationParserTest {
         )
         assertNotNull(fallback)
         assertEquals(10L, fallback!!.amountCents)
+
+        val maskedYape = YapeNotificationParser.parse(
+            title = "Confirmación de Pago",
+            body = "Yape! Neisser Calla* te envió un pago por S/ 0.10. El cód. de seguridad es: 721"
+        )
+        assertNotNull(maskedYape)
+        assertEquals("Neisser Calla", maskedYape!!.senderName)
+        assertEquals(
+            "Neisser Calla te yapeó 10 céntimos",
+            YapeNotificationParser.buildAnnouncementText(maskedYape.senderName, maskedYape.amountCents, maskedYape.source)
+        )
+
+        val emojiYape = YapeNotificationParser.parse(
+            title = "Confirmación de Pago",
+            body = "🎉 Yape! Neisser Calla te envió un pago de S/ 0.10"
+        )
+        assertNotNull(emojiYape)
+        assertEquals("Neisser Calla", emojiYape!!.senderName)
+        assertEquals(10L, emojiYape.amountCents)
+
+        val plinTen = YapeNotificationParser.parse(
+            title = "Plin",
+            body = "Neisser Calla te plineó S/ 0.10",
+            source = com.yapevoz.app.data.PaymentSource.PLIN
+        )
+        assertNotNull(plinTen)
+        assertEquals(
+            "Neisser Calla te plineó 10 céntimos",
+            YapeNotificationParser.buildAnnouncementText(plinTen!!.senderName, plinTen.amountCents, plinTen.source)
+        )
     }
 }
