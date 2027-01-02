@@ -1,0 +1,132 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection businesses/{businessCode} (ID: 6-12 uppercase alphanumeric code):
+//     businessCode: string (required, immutable, == doc ID, size 6..12)
+//     businessName: string (required, size 1..80)
+//     ownerId: string (required, immutable, == request.auth.uid on create, size 1..128)
+//     memberIds: list<string> (required, unique UIDs, size 1..20, initialized to [ownerId])
+//     createdAt: number (required, immutable, > 0)
+// - Subcollection businesses/{businessCode}/payments/{paymentId}:
+//     paymentId: string (required, immutable, == doc ID, size 1..64)
+//     senderName: string (required, size 1..120)
+//     amountCents: int (required, > 0, <= 100000000)
+//     source: string (required, 'YAPE' or 'PLIN')
+//     timestampMillis: number (required, > 0)
+//     ownerId: string (required, immutable, == parent business ownerId, size 1..128)
+//
+// Access Matrix:
+// - businesses/{businessCode}:
+//     get: any authenticated user (join-by-code lookup)
+//     list: owner or linked member only (ownerId == uid || uid in memberIds)
+//     create: authenticated owner only (ownerId == uid, memberIds == [uid])
+//     update: owner (businessName, memberIds keeping ownerId) OR non-owner self-join/self-leave on memberIds only
+//     delete: owner only
+// - businesses/{businessCode}/payments/{paymentId}:
+//     get, list: owner or linked member in parent business memberIds
+//     create: parent business owner only (employees are strictly read-only)
+//     update: denied (immutable payment records)
+//     delete: parent business owner only
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidBusiness(data) {
+      return data.keys().hasAll(['businessCode', 'businessName', 'ownerId', 'memberIds', 'createdAt'])
+        && data.keys().hasOnly(['businessCode', 'businessName', 'ownerId', 'memberIds', 'createdAt'])
+        && data.businessCode is string
+        && data.businessCode.size() >= 6
+        && data.businessCode.size() <= 12
+        && data.businessCode.matches('^[A-Z0-9]+$')
+        && data.businessName is string
+        && data.businessName.size() >= 1
+        && data.businessName.size() <= 80
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.memberIds is list
+        && data.memberIds.size() >= 1
+        && data.memberIds.size() <= 20
+        && data.memberIds.size() == data.memberIds.toSet().size()
+        && data.ownerId in data.memberIds
+        && data.createdAt is number
+        && data.createdAt > 0;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['paymentId', 'senderName', 'amountCents', 'source', 'timestampMillis', 'ownerId'])
+        && data.keys().hasOnly(['paymentId', 'senderName', 'amountCents', 'source', 'timestampMillis', 'ownerId'])
+        && data.paymentId is string
+        && data.paymentId.size() >= 1
+        && data.paymentId.size() <= 64
+        && data.senderName is string
+        && data.senderName.size() >= 1
+        && data.senderName.size() <= 120
+        && data.amountCents is int
+        && data.amountCents > 0
+        && data.amountCents <= 100000000
+        && data.source is string
+        && (data.source == 'YAPE' || data.source == 'PLIN')
+        && data.timestampMillis is number
+        && data.timestampMillis > 0
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128;
+    }
+
+    match /businesses/{businessCode} {
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated()
+        && (resource.data.ownerId == request.auth.uid
+          || request.auth.uid in resource.data.memberIds);
+      allow create: if isAuthenticated()
+        && isValidBusiness(request.resource.data)
+        && request.resource.data.businessCode == businessCode
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid];
+      allow update: if isAuthenticated()
+        && isValidBusiness(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'businessCode', 'createdAt'])
+        && (
+          (resource.data.ownerId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['businessName', 'memberIds']))
+          || (request.auth.uid != resource.data.ownerId
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+            && !(request.auth.uid in resource.data.memberIds)
+            && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+            && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([request.auth.uid].toSet()))
+          || (request.auth.uid != resource.data.ownerId
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+            && (request.auth.uid in resource.data.memberIds)
+            && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
+            && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([request.auth.uid].toSet()))
+        );
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      match /payments/{paymentId} {
+        allow get, list: if isAuthenticated()
+          && exists(/databases/$(database)/documents/businesses/$(businessCode))
+          && request.auth.uid in get(/databases/$(database)/documents/businesses/$(businessCode)).data.memberIds;
+        allow create: if isAuthenticated()
+          && exists(/databases/$(database)/documents/businesses/$(businessCode))
+          && get(/databases/$(database)/documents/businesses/$(businessCode)).data.ownerId == request.auth.uid
+          && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.paymentId == paymentId
+          && isValidPayment(request.resource.data);
+        allow update: if false;
+        allow delete: if isAuthenticated()
+          && exists(/databases/$(database)/documents/businesses/$(businessCode))
+          && get(/databases/$(database)/documents/businesses/$(businessCode)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

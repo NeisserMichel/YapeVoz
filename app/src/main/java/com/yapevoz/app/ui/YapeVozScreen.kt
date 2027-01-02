@@ -76,6 +76,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yapevoz.app.cloud.CloudSyncManager
+import com.yapevoz.app.cloud.DeviceRole
 import com.yapevoz.app.data.PaymentSource
 import com.yapevoz.app.data.YapePayment
 import com.yapevoz.app.data.YapeRepository
@@ -115,7 +117,8 @@ private enum class HistoryFilter(val label: String) {
 @Composable
 fun YapeVozScreen(
     repository: YapeRepository,
-    voiceAnnouncer: YapeVoiceAnnouncer
+    voiceAnnouncer: YapeVoiceAnnouncer,
+    cloudSyncManager: CloudSyncManager
 ) {
     val context = LocalContext.current
     val payments by repository.payments.collectAsStateWithLifecycle()
@@ -123,6 +126,7 @@ fun YapeVozScreen(
     val isPlinEnabled by repository.isPlinEnabled.collectAsStateWithLifecycle()
     val isBackgroundModeEnabled by repository.isBackgroundModeEnabled.collectAsStateWithLifecycle()
     val selectedVoicePreset by repository.selectedVoicePreset.collectAsStateWithLifecycle()
+    val cloudState by cloudSyncManager.state.collectAsStateWithLifecycle()
 
     var hasNotificationPermission by remember {
         mutableStateOf(NotificationPermissionUtils.isNotificationListenerEnabled(context))
@@ -226,7 +230,7 @@ fun YapeVozScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            if (!hasNotificationPermission) {
+            if (!hasNotificationPermission && cloudState.role != DeviceRole.EMPLOYEE) {
                 item(key = "permission_banner") {
                     PermissionRequiredCard(
                         onRequestPermission = { showDisclosureDialog = true }
@@ -255,6 +259,17 @@ fun YapeVozScreen(
                     onTestVoice = {
                         voiceAnnouncer.previewPreset(selectedVoicePreset)
                     }
+                )
+            }
+
+            item(key = "cloud_sync_card") {
+                CloudSyncCard(
+                    cloudState = cloudState,
+                    onActivateOwner = { name -> cloudSyncManager.activateOwnerMode(name) },
+                    onJoinEmployee = { code -> cloudSyncManager.joinAsEmployee(code) },
+                    onBackupNow = { cloudSyncManager.backupNow() },
+                    onRestoreNow = { cloudSyncManager.restoreFromCloud() },
+                    onDisconnect = { cloudSyncManager.disconnect() }
                 )
             }
 

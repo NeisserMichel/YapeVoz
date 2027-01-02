@@ -16,7 +16,8 @@ class MainActivity : ComponentActivity() {
             YapeVozTheme {
                 YapeVozScreen(
                     repository = app.repository,
-                    voiceAnnouncer = app.voiceAnnouncer
+                    voiceAnnouncer = app.voiceAnnouncer,
+                    cloudSyncManager = app.cloudSyncManager
                 )
             }
         }

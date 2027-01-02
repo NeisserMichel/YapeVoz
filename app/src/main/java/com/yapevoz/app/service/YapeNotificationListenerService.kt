@@ -43,6 +43,9 @@ class YapeNotificationListenerService : NotificationListenerService() {
 
         Log.d(TAG, "${saved.source.label} recibido: ${saved.senderName} - ${saved.formattedCurrency()}")
 
+        // Sync to Cloud Firestore in real time when Owner Mode / Cloud Backup is active
+        app.cloudSyncManager.uploadPayment(saved)
+
         if (app.repository.isVoiceEnabled.value) {
             app.voiceAnnouncer.announceYape(
                 senderName = saved.senderName,

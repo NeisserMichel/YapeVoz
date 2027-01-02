@@ -50,11 +50,12 @@
         <li>Extrae exclusivamente el nombre del remitente, el monto recibido y la fecha/hora para leerlo en voz alta mediante el motor de texto a voz (TTS) del dispositivo y guardarlo en el historial local.</li>
       </ul>
 
-      <h2>2. Almacenamiento y transmisión de datos</h2>
+      <h2>2. Almacenamiento local y sincronización opcional en la nube</h2>
       <ul>
-        <li><strong>Sin servidores ni nube:</strong> Ya Cobré no utiliza conexión a internet para enviar datos, no tiene cuentas de usuario y no comparte información con terceros ni con fines publicitarios o analíticos.</li>
-        <li><strong>Almacenamiento local:</strong> El historial de pagos se guarda únicamente en una base de datos SQLite privada dentro del teléfono del usuario.</li>
-        <li><strong>Control total:</strong> El usuario puede borrar todo el historial en cualquier momento desde el botón de limpieza dentro de la app, o eliminar todos los datos desinstalando la aplicación.</li>
+        <li><strong>Modo local por defecto:</strong> Por defecto, el historial de pagos se guarda únicamente en una base de datos SQLite privada dentro del teléfono del usuario sin enviar datos a internet.</li>
+        <li><strong>Modo Empleados y Respaldo en la nube (opcional):</strong> Solo si el usuario activa expresamente el <em>Modo Dueño</em> o <em>Modo Empleado</em>, la aplicación utiliza <strong>Google Cloud Firestore</strong> y <strong>Firebase Authentication</strong> para respaldar el nombre del remitente, monto, fuente (Yape/Plin) y fecha/hora de los pagos, y transmitirlos en tiempo real a los celulares de empleados vinculados mediante el código único del negocio.</li>
+        <li><strong>Cero publicidad ni venta de datos:</strong> Nunca vendemos ni compartimos información con terceros con fines publicitarios.</li>
+        <li><strong>Control total:</strong> El usuario puede desconectar la nube o borrar su historial en cualquier momento desde la app.</li>
       </ul>
 
       <h2>3. Permiso de servicio en segundo plano</h2>

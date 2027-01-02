@@ -108,6 +108,27 @@ class YapeRepository(context: Context) {
         }
     }
 
+    /**
+     * Imports a payment synced from Cloud Firestore if an identical payment
+     * is not already stored locally. Returns true if inserted.
+     */
+    fun importCloudPayment(payment: YapePayment): Boolean {
+        synchronized(lock) {
+            val alreadyExists = _payments.value.any { existing ->
+                existing.timestampMillis == payment.timestampMillis &&
+                    existing.amountCents == payment.amountCents &&
+                    existing.senderName.equals(payment.senderName, ignoreCase = true) &&
+                    existing.source == payment.source
+            }
+            if (alreadyExists) return false
+
+            val saved = dbHelper.insertPayment(payment.copy(id = 0L))
+            _payments.value = (listOf(saved) + _payments.value)
+                .sortedByDescending { it.timestampMillis }
+            return true
+        }
+    }
+
     fun clearHistory() {
         synchronized(lock) {
             dbHelper.clearAll()
