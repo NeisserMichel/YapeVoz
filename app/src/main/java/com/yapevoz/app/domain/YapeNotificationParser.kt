@@ -281,9 +281,12 @@ object YapeNotificationParser {
     }
 
     internal fun normalizeSenderName(raw: String): String {
+        // Cut strictly before the first asterisk (*) and remove dots so Spanish TTS
+        // never expands initials (like "P." or "C.") into unrelated words.
         var s = raw
-            .replace("*", "")
-            .replace(Regex("""[^\p{L}\p{N}\s.'-]"""), " ")
+            .substringBefore('*')
+            .replace(".", " ")
+            .replace(Regex("""[^\p{L}\p{N}\s'-]"""), " ")
             .replace(Regex("""\s+"""), " ")
             .trim()
 

@@ -183,5 +183,16 @@ class YapeNotificationParserTest {
             "Neisser Calla te plineó 10 céntimos",
             YapeNotificationParser.buildAnnouncementText(plinTen!!.senderName, plinTen.amountCents, plinTen.source)
         )
+
+        val midAsterisk = YapeNotificationParser.parse(
+            title = "Confirmación de Pago",
+            body = "Yape! Keyla P.* Mendoza te envió un pago por S/ 0.10"
+        )
+        assertNotNull(midAsterisk)
+        assertEquals("Keyla P", midAsterisk!!.senderName)
+        assertEquals(
+            "Keyla P te yapeó 10 céntimos",
+            YapeNotificationParser.buildAnnouncementText(midAsterisk.senderName, midAsterisk.amountCents)
+        )
     }
 }
