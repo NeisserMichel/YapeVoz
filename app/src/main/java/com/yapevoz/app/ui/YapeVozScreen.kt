@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,6 +59,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +87,8 @@ import com.yapevoz.app.service.YapeKeepAliveService
 import com.yapevoz.app.tts.VoiceGender
 import com.yapevoz.app.tts.VoicePreset
 import com.yapevoz.app.tts.YapeVoiceAnnouncer
+import com.yapevoz.app.update.AppUpdateChecker
+import com.yapevoz.app.update.AppUpdateInfo
 import com.yapevoz.app.ui.theme.CardWhite
 import com.yapevoz.app.ui.theme.SurfaceLight
 import com.yapevoz.app.ui.theme.TextPrimary
@@ -129,6 +133,7 @@ fun YapeVozScreen(
     val cloudState by cloudSyncManager.state.collectAsStateWithLifecycle()
     val isListenerConnected by repository.isListenerConnected.collectAsStateWithLifecycle()
     val lastNotificationDiagnostic by repository.lastNotificationDiagnostic.collectAsStateWithLifecycle()
+    val selectedGoogleAccount by repository.googleBackupAccount.collectAsStateWithLifecycle()
 
     var hasNotificationPermission by remember {
         mutableStateOf(NotificationPermissionUtils.isNotificationListenerEnabled(context))
@@ -137,6 +142,8 @@ fun YapeVozScreen(
     var selectedFilter by remember { mutableStateOf(HistoryFilter.TODAY) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showDisclosureDialog by remember { mutableStateOf(false) }
+    var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var showPostUpdateReminder by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -145,6 +152,21 @@ fun YapeVozScreen(
             repository.setBackgroundModeEnabled(true)
             YapeKeepAliveService.start(context)
         }
+    }
+
+    LaunchedEffect(Unit) {
+        val currentVersionCode = AppUpdateChecker.getCurrentVersionCode(context)
+        val lastSeenVersionCode = repository.getLastSeenVersionCode()
+        if (lastSeenVersionCode == 0L && currentVersionCode > 0L) {
+            if (hasNotificationPermission || payments.isNotEmpty()) {
+                showPostUpdateReminder = true
+            } else {
+                repository.setLastSeenVersionCode(currentVersionCode)
+            }
+        } else if (lastSeenVersionCode > 0L && currentVersionCode > lastSeenVersionCode) {
+            showPostUpdateReminder = true
+        }
+        availableUpdate = AppUpdateChecker.checkForUpdate(context)
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -276,6 +298,13 @@ fun YapeVozScreen(
                     onRestoreNow = { cloudSyncManager.restoreFromCloud() },
                     onSendTestToEmployees = { cloudSyncManager.sendTestPaymentToEmployees() },
                     onDisconnect = { cloudSyncManager.disconnect() }
+                )
+            }
+
+            item(key = "google_backup_card") {
+                GoogleBackupCard(
+                    repository = repository,
+                    selectedGoogleAccount = selectedGoogleAccount
                 )
             }
 
@@ -449,6 +478,103 @@ fun YapeVozScreen(
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
                     Text("Cancelar")
+                }
+            }
+        )
+    }
+
+    availableUpdate?.let { update ->
+        AlertDialog(
+            onDismissRequest = { availableUpdate = null },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.SystemUpdate,
+                    contentDescription = null,
+                    tint = YapePurple
+                )
+            },
+            title = { Text("Nueva actualización disponible (v${update.versionName})") },
+            text = {
+                val notesBlock = if (update.notes.isNotBlank()) "${update.notes}\n\n" else ""
+                Text(
+                    "${notesBlock}Recuerda: después de actualizar la app, revisa en \"Opciones de cobro y segundo plano\" que Lector de notificaciones diga \"Conectado ✓\"."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val url = update.apkUrl
+                        availableUpdate = null
+                        AppUpdateChecker.openUpdateUrl(context, url)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = YapePurple)
+                ) {
+                    Text("Actualizar ahora")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { availableUpdate = null }) {
+                    Text("Ahora no")
+                }
+            }
+        )
+    }
+
+    if (showPostUpdateReminder) {
+        val markVersionSeen = {
+            repository.setLastSeenVersionCode(AppUpdateChecker.getCurrentVersionCode(context))
+            showPostUpdateReminder = false
+        }
+        AlertDialog(
+            onDismissRequest = { markVersionSeen() },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.NotificationsActive,
+                    contentDescription = null,
+                    tint = if (isListenerConnected) YapeMint else WarningAmberText
+                )
+            },
+            title = { Text("App actualizada — Revisa notificaciones") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Cada vez que actualices Ya Cobré, verifica que el lector de notificaciones siga conectado para que los pagos de Yape y Plin se sigan anunciando por voz."
+                    )
+                    Text(
+                        text = if (isListenerConnected) {
+                            "Estado actual: Lector de notificaciones Conectado ✓"
+                        } else {
+                            "Estado actual: Lector de notificaciones Desconectado. Toca \"Ir a Acceso a notificaciones\", apaga y vuelve a encender Ya Cobré."
+                        },
+                        fontWeight = FontWeight.Bold,
+                        color = if (isListenerConnected) YapeMint else WarningAmberText
+                    )
+                }
+            },
+            confirmButton = {
+                if (!isListenerConnected) {
+                    Button(
+                        onClick = {
+                            NotificationPermissionUtils.openNotificationListenerSettings(context)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = YapePurple)
+                    ) {
+                        Text("Ir a Acceso a notificaciones")
+                    }
+                } else {
+                    Button(
+                        onClick = { markVersionSeen() },
+                        colors = ButtonDefaults.buttonColors(containerColor = YapePurple)
+                    ) {
+                        Text("Entendido")
+                    }
+                }
+            },
+            dismissButton = {
+                if (!isListenerConnected) {
+                    TextButton(onClick = { markVersionSeen() }) {
+                        Text("Entendido")
+                    }
                 }
             }
         )

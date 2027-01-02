@@ -1,0 +1,6 @@
+{
+  "versionCode": 10,
+  "versionName": "1.4.0",
+  "apkUrl": "https://github.com/NeisserMichel/YapeVoz/raw/main/docs/YaCobre.apk",
+  "notes": "Respaldo opcional en Cuenta de Google (Google Drive), aviso automático de actualizaciones y recordatorio de verificar el lector de notificaciones al actualizar."
+}

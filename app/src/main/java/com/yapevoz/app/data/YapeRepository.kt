@@ -39,6 +39,11 @@ class YapeRepository(context: Context) {
     )
     val lastNotificationDiagnostic: StateFlow<String> = _lastNotificationDiagnostic.asStateFlow()
 
+    private val _googleBackupAccount = MutableStateFlow(
+        prefs.getString(KEY_GOOGLE_ACCOUNT, "").orEmpty()
+    )
+    val googleBackupAccount: StateFlow<String> = _googleBackupAccount.asStateFlow()
+
     private val lock = Any()
     private var lastSender: String? = null
     private var lastAmountCents: Long = -1L
@@ -57,6 +62,18 @@ class YapeRepository(context: Context) {
         val clean = summary.take(220)
         prefs.edit().putString(KEY_LAST_DIAGNOSTIC, clean).apply()
         _lastNotificationDiagnostic.value = clean
+    }
+
+    fun setGoogleBackupAccount(email: String) {
+        val clean = email.trim()
+        prefs.edit().putString(KEY_GOOGLE_ACCOUNT, clean).apply()
+        _googleBackupAccount.value = clean
+    }
+
+    fun getLastSeenVersionCode(): Long = prefs.getLong(KEY_LAST_VERSION_CODE, 0L)
+
+    fun setLastSeenVersionCode(versionCode: Long) {
+        prefs.edit().putLong(KEY_LAST_VERSION_CODE, versionCode).apply()
     }
 
     fun refresh() {
@@ -161,6 +178,8 @@ class YapeRepository(context: Context) {
         private const val KEY_BACKGROUND_MODE = "background_mode_enabled"
         private const val KEY_VOICE_PRESET = "voice_preset"
         private const val KEY_LAST_DIAGNOSTIC = "last_notif_diagnostic"
+        private const val KEY_GOOGLE_ACCOUNT = "google_backup_account"
+        private const val KEY_LAST_VERSION_CODE = "last_seen_version_code"
         private const val DUPLICATE_WINDOW_MS = 10_000L
     }
 }
