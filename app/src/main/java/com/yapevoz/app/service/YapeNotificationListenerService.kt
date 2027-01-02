@@ -10,7 +10,7 @@ import com.yapevoz.app.domain.YapeNotificationParser
 
 /**
  * Listens for official Yape and Plin notifications, parses incoming payments,
- * saves them to the local SQLite history, and speaks them aloud.
+ * saves them to the local SQLite history, syncs to Cloud Firestore, and speaks them aloud.
  */
 class YapeNotificationListenerService : NotificationListenerService() {
 
@@ -28,12 +28,23 @@ class YapeNotificationListenerService : NotificationListenerService() {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+        val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.mapNotNull { it?.toString()?.trim() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
 
-        // Prefer bigText because Yape and Peruvian bank apps often put the complete text there
-        val body = if (!bigText.isNullOrBlank()) bigText else text
-        val parsed = YapeNotificationParser.parse(title = title, body = body, source = source) ?: return
+        // Try primary body (bigText -> text) first, then fall back to InboxStyle text lines (newest first)
+        val candidates = buildList {
+            if (!bigText.isNullOrBlank()) add(bigText)
+            if (!text.isNullOrBlank() && text != bigText) add(text)
+            addAll(textLines.reversed())
+        }
 
-        val rawText = listOfNotNull(title, body).joinToString(" - ")
+        val parsed = candidates.firstNotNullOfOrNull { bodyCandidate ->
+            YapeNotificationParser.parse(title = title, body = bodyCandidate, source = source)
+        } ?: return
+
+        val rawText = listOfNotNull(title, candidates.firstOrNull()).joinToString(" - ")
         val saved = app.repository.recordPaymentIfNotDuplicate(
             senderName = parsed.senderName,
             amountCents = parsed.amountCents,

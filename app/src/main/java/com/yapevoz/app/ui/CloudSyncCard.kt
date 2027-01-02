@@ -68,6 +68,7 @@ fun CloudSyncCard(
     onJoinEmployee: (String) -> Unit,
     onBackupNow: () -> Unit,
     onRestoreNow: () -> Unit,
+    onSendTestToEmployees: () -> Unit,
     onDisconnect: () -> Unit
 ) {
     val context = LocalContext.current
@@ -258,7 +259,23 @@ fun CloudSyncCard(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = onSendTestToEmployees,
+                        enabled = !cloudState.isBusy,
+                        colors = ButtonDefaults.buttonColors(containerColor = YapeMint),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Probar envío a empleados (S/ 10.00)",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
                     TextButton(
                         onClick = onDisconnect,
                         enabled = !cloudState.isBusy

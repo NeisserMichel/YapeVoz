@@ -179,6 +179,7 @@ class CloudSyncManager(
                 }
 
                 saveSession(DeviceRole.EMPLOYEE, code, biz.businessName)
+                setLastAnnouncedTs(System.currentTimeMillis())
                 _state.value = _state.value.copy(
                     role = DeviceRole.EMPLOYEE,
                     businessCode = code,
@@ -206,8 +207,44 @@ class CloudSyncManager(
             try {
                 val (token, uid) = ensureAuthSession()
                 uploadSinglePayment(current.businessCode, uid, payment, token)
+                _state.value = _state.value.copy(
+                    errorMessage = null,
+                    statusMessage = "Enviado a la nube: ${payment.senderName} (${payment.formattedCurrency()})"
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to sync payment to Firestore", e)
+                _state.value = _state.value.copy(
+                    errorMessage = "Error al enviar pago a la nube: ${formatFriendlyError(e)}"
+                )
+            }
+        }
+    }
+
+    fun sendTestPaymentToEmployees() {
+        val current = _state.value
+        if (current.role != DeviceRole.OWNER || current.businessCode.isBlank()) return
+
+        scope.launch {
+            _state.value = _state.value.copy(isBusy = true, errorMessage = null, statusMessage = null)
+            try {
+                val (token, uid) = ensureAuthSession()
+                val testPayment = YapePayment(
+                    senderName = "Prueba en vivo",
+                    amountCents = 1000L,
+                    timestampMillis = System.currentTimeMillis(),
+                    source = PaymentSource.YAPE
+                )
+                uploadSinglePayment(current.businessCode, uid, testPayment, token)
+                _state.value = _state.value.copy(
+                    isBusy = false,
+                    statusMessage = "Aviso de prueba enviado (S/ 10.00). Debe sonar en el celular empleado en ~3 segundos."
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "sendTestPaymentToEmployees failed", e)
+                _state.value = _state.value.copy(
+                    isBusy = false,
+                    errorMessage = formatFriendlyError(e)
+                )
             }
         }
     }
@@ -306,26 +343,26 @@ class CloudSyncManager(
 
     private fun startEmployeeSyncLoop(code: String) {
         pollingJob?.cancel()
-        val loopStartMillis = System.currentTimeMillis()
-        var firstPass = true
+        if (getLastAnnouncedTs() <= 0L) {
+            setLastAnnouncedTs(System.currentTimeMillis())
+        }
 
         pollingJob = scope.launch {
             while (isActive) {
                 try {
                     val (token, _) = ensureAuthSession()
                     val payments = queryRecentPayments(code, token, limit = 30)
-                    if (firstPass) {
-                        firstPass = false
-                        for (p in payments) {
-                            repository.importCloudPayment(p)
-                        }
-                    } else {
-                        // Announce newest incoming payments in chronological order
-                        for (p in payments.sortedBy { it.timestampMillis }) {
-                            val inserted = repository.importCloudPayment(p)
-                            if (inserted && p.timestampMillis >= loopStartMillis - 60_000L &&
-                                repository.isVoiceEnabled.value
-                            ) {
+                    val lastTs = getLastAnnouncedTs()
+                    var maxSeenTs = lastTs
+
+                    // Process in chronological order so announcements play in exact arrival order
+                    for (p in payments.sortedBy { it.timestampMillis }) {
+                        val inserted = repository.importCloudPayment(p)
+                        if (p.timestampMillis > lastTs) {
+                            if (p.timestampMillis > maxSeenTs) {
+                                maxSeenTs = p.timestampMillis
+                            }
+                            if (inserted && repository.isVoiceEnabled.value) {
                                 voiceAnnouncer.announceYape(
                                     senderName = p.senderName,
                                     amountCents = p.amountCents,
@@ -335,12 +372,27 @@ class CloudSyncManager(
                             }
                         }
                     }
+
+                    if (maxSeenTs > lastTs) {
+                        setLastAnnouncedTs(maxSeenTs)
+                    }
+
+                    if (_state.value.errorMessage != null) {
+                        _state.value = _state.value.copy(errorMessage = null)
+                    }
                 } catch (e: Exception) {
                     Log.w(TAG, "Employee sync poll error: ${e.message}")
+                    _state.value = _state.value.copy(errorMessage = formatFriendlyError(e))
                 }
                 delay(POLL_INTERVAL_MS)
             }
         }
+    }
+
+    private fun getLastAnnouncedTs(): Long = prefs.getLong(KEY_LAST_ANNOUNCED_TS, 0L)
+
+    private fun setLastAnnouncedTs(ts: Long) {
+        prefs.edit().putLong(KEY_LAST_ANNOUNCED_TS, ts).apply()
     }
 
     private suspend fun uploadLocalPaymentsInternal(code: String, uid: String, token: String): Int {
@@ -616,6 +668,7 @@ class CloudSyncManager(
         private const val KEY_REFRESH_TOKEN = "auth_refresh_token"
         private const val KEY_UID = "auth_uid"
         private const val KEY_TOKEN_EXPIRES_AT = "auth_token_expires_at"
+        private const val KEY_LAST_ANNOUNCED_TS = "last_announced_ts"
 
         private const val POLL_INTERVAL_MS = 2_500L
         private const val PROJECT_ID = "tensile-advice-m3zd3"

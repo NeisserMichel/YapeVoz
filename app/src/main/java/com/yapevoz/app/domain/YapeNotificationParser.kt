@@ -69,15 +69,15 @@ object YapeNotificationParser {
         option = RegexOption.IGNORE_CASE
     )
 
-    // Pattern 4: "Recibiste S/ <monto> de <Nombre>..." (common in Interbank / BBVA Plin)
+    // Pattern 4: "Recibiste S/ <monto> de <Nombre>..." or "Te yapearon S/ <monto> de <Nombre>"
     private val RECEIVED_AMOUNT_FIRST_REGEX = Regex(
-        pattern = """recibiste\s+s/\.?\s*$AMOUNT_PATTERN\s+(?:por\s+plin\s+)?de\s+([^.\n!]+)""",
+        pattern = """(?:recibiste|te\s+yapearon|te\s+plinearon)\s+s/\.?\s*$AMOUNT_PATTERN\s+(?:por\s+(?:yape|plin)\s+)?de\s+([^.\n!]+)""",
         option = RegexOption.IGNORE_CASE
     )
 
-    // Plin Pattern 5: "<Nombre> te envió S/ <monto> por Plin"
-    private val SENT_AMOUNT_PLIN_REGEX = Regex(
-        pattern = """^(?:¡?plin!?\s*[-:]*\s*)?(.+?)\s+te\s+envi[oó]\s+s/\.?\s*$AMOUNT_PATTERN""",
+    // Pattern 5: "<Nombre> te envió S/ <monto>" (covers both Yape and Plin short formats)
+    private val SENT_AMOUNT_DIRECT_REGEX = Regex(
+        pattern = """^(?:¡?(?:yape|plin)!?\s*[-:]*\s*)?(.+?)\s+te\s+envi[oó]\s+s/\.?\s*$AMOUNT_PATTERN""",
         option = RegexOption.IGNORE_CASE
     )
 
@@ -106,8 +106,8 @@ object YapeNotificationParser {
         body: String?,
         source: PaymentSource = PaymentSource.YAPE
     ): ParsedYape? {
-        val cleanBody = body?.trim().orEmpty()
-        val cleanTitle = title?.trim().orEmpty()
+        val cleanBody = body?.replace('\u00A0', ' ')?.trim().orEmpty()
+        val cleanTitle = title?.replace('\u00A0', ' ')?.trim().orEmpty()
         if (cleanBody.isEmpty() && cleanTitle.isEmpty()) return null
 
         val combinedForCheck = "$cleanTitle $cleanBody".lowercase(Locale.ROOT)
@@ -141,15 +141,15 @@ object YapeNotificationParser {
                 }
             }
 
-            if (source == PaymentSource.PLIN) {
-                SENT_AMOUNT_PLIN_REGEX.find(normalized)?.let { match ->
-                    val sender = normalizeSenderName(match.groupValues[1])
-                    val cents = parseAmountToCents(match.groupValues[2])
-                    if (sender.isNotEmpty() && cents != null && cents > 0L) {
-                        return ParsedYape(senderName = sender, amountCents = cents, source = source)
-                    }
+            SENT_AMOUNT_DIRECT_REGEX.find(normalized)?.let { match ->
+                val sender = normalizeSenderName(match.groupValues[1])
+                val cents = parseAmountToCents(match.groupValues[2])
+                if (sender.isNotEmpty() && cents != null && cents > 0L) {
+                    return ParsedYape(senderName = sender, amountCents = cents, source = source)
                 }
+            }
 
+            if (source == PaymentSource.PLIN) {
                 DIRECT_PLIN_REGEX.find(normalized)?.let { match ->
                     val sender = normalizeSenderName(match.groupValues[1])
                     val cents = parseAmountToCents(match.groupValues[2])
@@ -170,7 +170,7 @@ object YapeNotificationParser {
             RECEIVED_AMOUNT_FIRST_REGEX.find(normalized)?.let { match ->
                 val cents = parseAmountToCents(match.groupValues[1])
                 val rawSender = match.groupValues[2]
-                    .replace(Regex("""\s+(?:por|v[ií]a|con)\s+plin.*$""", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("""\s+(?:por|v[ií]a|con)\s+(?:yape|plin).*$""", RegexOption.IGNORE_CASE), "")
                 val sender = normalizeSenderName(rawSender)
                 if (sender.isNotEmpty() && cents != null && cents > 0L) {
                     return ParsedYape(senderName = sender, amountCents = cents, source = source)

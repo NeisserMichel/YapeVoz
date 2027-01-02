@@ -269,6 +269,7 @@ fun YapeVozScreen(
                     onJoinEmployee = { code -> cloudSyncManager.joinAsEmployee(code) },
                     onBackupNow = { cloudSyncManager.backupNow() },
                     onRestoreNow = { cloudSyncManager.restoreFromCloud() },
+                    onSendTestToEmployees = { cloudSyncManager.sendTestPaymentToEmployees() },
                     onDisconnect = { cloudSyncManager.disconnect() }
                 )
             }
