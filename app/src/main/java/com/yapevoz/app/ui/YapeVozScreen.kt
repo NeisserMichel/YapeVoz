@@ -127,6 +127,8 @@ fun YapeVozScreen(
     val isBackgroundModeEnabled by repository.isBackgroundModeEnabled.collectAsStateWithLifecycle()
     val selectedVoicePreset by repository.selectedVoicePreset.collectAsStateWithLifecycle()
     val cloudState by cloudSyncManager.state.collectAsStateWithLifecycle()
+    val isListenerConnected by repository.isListenerConnected.collectAsStateWithLifecycle()
+    val lastNotificationDiagnostic by repository.lastNotificationDiagnostic.collectAsStateWithLifecycle()
 
     var hasNotificationPermission by remember {
         mutableStateOf(NotificationPermissionUtils.isNotificationListenerEnabled(context))
@@ -147,6 +149,9 @@ fun YapeVozScreen(
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         hasNotificationPermission = NotificationPermissionUtils.isNotificationListenerEnabled(context)
+        if (hasNotificationPermission) {
+            NotificationPermissionUtils.requestListenerRebind(context)
+        }
         repository.refresh()
         if (repository.isBackgroundModeEnabled.value) {
             YapeKeepAliveService.start(context)
@@ -309,6 +314,11 @@ fun YapeVozScreen(
                     },
                     onOpenBatterySettings = {
                         NotificationPermissionUtils.openBatteryOptimizationSettings(context)
+                    },
+                    isListenerConnected = isListenerConnected,
+                    lastNotificationDiagnostic = lastNotificationDiagnostic,
+                    onOpenNotificationSettings = {
+                        NotificationPermissionUtils.openNotificationListenerSettings(context)
                     }
                 )
             }
@@ -606,7 +616,10 @@ private fun CobroOptionsCard(
     onTogglePlin: (Boolean) -> Unit,
     isBackgroundModeEnabled: Boolean,
     onToggleBackgroundMode: (Boolean) -> Unit,
-    onOpenBatterySettings: () -> Unit
+    onOpenBatterySettings: () -> Unit,
+    isListenerConnected: Boolean,
+    lastNotificationDiagnostic: String,
+    onOpenNotificationSettings: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(18.dp),
@@ -703,6 +716,41 @@ private fun CobroOptionsCard(
                     text = "Configurar sin restricción de batería",
                     color = YapePurple,
                     fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(color = Color(0xFFEEEAF2))
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isListenerConnected) {
+                        "Lector de notificaciones: Conectado ✓"
+                    } else {
+                        "Lector de notificaciones: Desconectado"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isListenerConnected) YapeMint else WarningAmberText
+                )
+                if (!isListenerConnected) {
+                    TextButton(onClick = onOpenNotificationSettings) {
+                        Text("Reactivar", color = YapePurple, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            if (lastNotificationDiagnostic.isNotBlank()) {
+                Text(
+                    text = "Última notificación vista: $lastNotificationDiagnostic",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    fontSize = 11.sp
                 )
             }
         }

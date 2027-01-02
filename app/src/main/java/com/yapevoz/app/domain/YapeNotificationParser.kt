@@ -40,44 +40,62 @@ object YapeNotificationParser {
         "has plineado",
         "realizaste un pago",
         "transferiste",
-        "compra con"
+        "compra con",
+        "compraste",
+        "recargaste",
+        "retiraste"
     )
 
-    private const val AMOUNT_PATTERN = """([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)"""
+    private val PROMO_KEYWORDS = listOf(
+        "descuento",
+        "promoción",
+        "promocion",
+        "cuota",
+        "préstamo",
+        "prestamo",
+        "crédito",
+        "credito",
+        "sorteo",
+        "gana hasta",
+        "cashback"
+    )
 
-    // Yape Pattern 1: "[Yape! ]<Nombre> te envió un pago por S/ <monto>..."
+    // Matches 1,250.00, 0.10, 0,10, 25, 25.50
+    private const val AMOUNT_PATTERN = """([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)"""
+
+    // Pattern 1: "... <Nombre> te envió [un] [pago|plin] [por] S/ <monto>"
     private val SENT_PAYMENT_REGEX = Regex(
-        pattern = """^(?:¡?yape!?\s*[-:]*\s*)?(.+?)\s+te\s+envi[oó]\s+(?:un\s+)?(?:pago|plin)\s+por\s+s/\.?\s*$AMOUNT_PATTERN""",
+        pattern = """(?:^|[!¡:\-]\s*)([A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .,'-]{2,80}?)\s+te\s+(?:envi[oó]|ha\s+enviado)\s+(?:(?:un\s+)?(?:pago|yapeo|plin)\s+)?(?:por\s+)?s/\.?\s*$AMOUNT_PATTERN""",
         option = RegexOption.IGNORE_CASE
     )
 
-    // Yape Pattern 2: "[Yape! ]<Nombre> te yapeó S/ <monto>..."
+    // Pattern 2: "... <Nombre> te yapeó / te ha yapeado [por] S/ <monto>"
     private val DIRECT_YAPEO_REGEX = Regex(
-        pattern = """^(?:¡?yape!?\s*[-:]*\s*)?(.+?)\s+te\s+yape[oó]\s+(?:por\s+)?s/\.?\s*$AMOUNT_PATTERN""",
+        pattern = """(?:^|[!¡:\-]\s*)([A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .,'-]{2,80}?)\s+te\s+(?:yape[oó]|ha\s+yapeado)\s+(?:por\s+)?s/\.?\s*$AMOUNT_PATTERN""",
         option = RegexOption.IGNORE_CASE
     )
 
-    // Plin Pattern 1: "<Nombre> te plineó S/ <monto>" / "<Nombre> te ha plineado S/ <monto>"
+    // Pattern 3: Plin "... <Nombre> te plineó / te ha plineado S/ <monto>"
     private val DIRECT_PLIN_REGEX = Regex(
-        pattern = """^(?:¡?plin!?\s*[-:]*\s*)?(.+?)\s+te\s+(?:pline[oó]|ha\s+plineado|envi[oó]\s+s/\.?\s*)\s*(?:por\s+)?(?:s/\.?\s*)?$AMOUNT_PATTERN""",
+        pattern = """(?:^|[!¡:\-]\s*)([A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .,'-]{2,80}?)\s+te\s+(?:pline[oó]|ha\s+plineado)\s+(?:por\s+)?s/\.?\s*$AMOUNT_PATTERN""",
         option = RegexOption.IGNORE_CASE
     )
 
-    // Pattern 3: "Recibiste un yapeo/plin/pago de <Nombre> por S/ <monto>..."
+    // Pattern 4: "Recibiste [un] [yapeo|plin|pago] de <Nombre> por S/ <monto>"
     private val RECEIVED_FROM_REGEX = Regex(
         pattern = """recibiste\s+(?:un\s+)?(?:yapeo|plin|pago)\s+de\s+(.+?)\s+por\s+s/\.?\s*$AMOUNT_PATTERN""",
         option = RegexOption.IGNORE_CASE
     )
 
-    // Pattern 4: "Recibiste S/ <monto> de <Nombre>..." or "Te yapearon S/ <monto> de <Nombre>"
+    // Pattern 5: "Recibiste [un pago por] S/ <monto> de <Nombre>" or "Te yapearon S/ <monto> de <Nombre>"
     private val RECEIVED_AMOUNT_FIRST_REGEX = Regex(
-        pattern = """(?:recibiste|te\s+yapearon|te\s+plinearon)\s+s/\.?\s*$AMOUNT_PATTERN\s+(?:por\s+(?:yape|plin)\s+)?de\s+([^.\n!]+)""",
+        pattern = """(?:recibiste|te\s+yapearon|te\s+plinearon)\s+(?:(?:un\s+)?(?:pago|yapeo|plin)\s+(?:por\s+)?)?s/\.?\s*$AMOUNT_PATTERN\s+(?:por\s+(?:yape|plin)\s+)?de\s+([^.\n!]+)""",
         option = RegexOption.IGNORE_CASE
     )
 
-    // Pattern 5: "<Nombre> te envió S/ <monto>" (covers both Yape and Plin short formats)
-    private val SENT_AMOUNT_DIRECT_REGEX = Regex(
-        pattern = """^(?:¡?(?:yape|plin)!?\s*[-:]*\s*)?(.+?)\s+te\s+envi[oó]\s+s/\.?\s*$AMOUNT_PATTERN""",
+    // Fallback for official Yape notifications containing S/ <amount> + incoming cue
+    private val GENERIC_SOLES_AMOUNT_REGEX = Regex(
+        pattern = """s/\.?\s*$AMOUNT_PATTERN""",
         option = RegexOption.IGNORE_CASE
     )
 
@@ -114,6 +132,9 @@ object YapeNotificationParser {
         if (OUTGOING_KEYWORDS.any { combinedForCheck.contains(it) }) {
             return null
         }
+        if (PROMO_KEYWORDS.any { combinedForCheck.contains(it) }) {
+            return null
+        }
 
         // For bank apps (Plin), require "plin" mention so we ignore unrelated bank alerts
         if (source == PaymentSource.PLIN && !combinedForCheck.contains("plin")) {
@@ -134,14 +155,6 @@ object YapeNotificationParser {
             }
 
             DIRECT_YAPEO_REGEX.find(normalized)?.let { match ->
-                val sender = normalizeSenderName(match.groupValues[1])
-                val cents = parseAmountToCents(match.groupValues[2])
-                if (sender.isNotEmpty() && cents != null && cents > 0L) {
-                    return ParsedYape(senderName = sender, amountCents = cents, source = source)
-                }
-            }
-
-            SENT_AMOUNT_DIRECT_REGEX.find(normalized)?.let { match ->
                 val sender = normalizeSenderName(match.groupValues[1])
                 val cents = parseAmountToCents(match.groupValues[2])
                 if (sender.isNotEmpty() && cents != null && cents > 0L) {
@@ -174,6 +187,20 @@ object YapeNotificationParser {
                 val sender = normalizeSenderName(rawSender)
                 if (sender.isNotEmpty() && cents != null && cents > 0L) {
                     return ParsedYape(senderName = sender, amountCents = cents, source = source)
+                }
+            }
+        }
+
+        // Resilient fallback for official Yape notifications whose wording changed slightly
+        if (source == PaymentSource.YAPE) {
+            val hasIncomingCue = listOf("te envi", "te yape", "recibiste", "confirmaci", "cód. de seguridad", "cod. de seguridad", "pago por")
+                .any { combinedForCheck.contains(it) }
+            if (hasIncomingCue) {
+                val amountMatch = GENERIC_SOLES_AMOUNT_REGEX.find(cleanBody)
+                    ?: GENERIC_SOLES_AMOUNT_REGEX.find(cleanTitle)
+                val cents = amountMatch?.let { parseAmountToCents(it.groupValues[1]) }
+                if (cents != null && cents > 0L) {
+                    return ParsedYape(senderName = "Un cliente", amountCents = cents, source = source)
                 }
             }
         }
@@ -252,7 +279,18 @@ object YapeNotificationParser {
     }
 
     private fun parseAmountToCents(rawAmount: String): Long? {
-        val normalized = rawAmount.replace(",", "").trim()
+        val trimmed = rawAmount.trim()
+        // Handle both "0.10" / "1,250.50" and comma-decimal "0,10" / "25,50"
+        val normalized = if (trimmed.contains(",") && !trimmed.contains(".")) {
+            val parts = trimmed.split(",")
+            if (parts.size == 2 && parts[1].length <= 2) {
+                "${parts[0]}.${parts[1]}"
+            } else {
+                trimmed.replace(",", "")
+            }
+        } else {
+            trimmed.replace(",", "")
+        }
         return try {
             BigDecimal(normalized)
                 .multiply(BigDecimal(100))

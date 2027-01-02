@@ -31,6 +31,14 @@ class YapeRepository(context: Context) {
     )
     val selectedVoicePreset: StateFlow<VoicePreset> = _selectedVoicePreset.asStateFlow()
 
+    private val _isListenerConnected = MutableStateFlow(false)
+    val isListenerConnected: StateFlow<Boolean> = _isListenerConnected.asStateFlow()
+
+    private val _lastNotificationDiagnostic = MutableStateFlow(
+        prefs.getString(KEY_LAST_DIAGNOSTIC, "").orEmpty()
+    )
+    val lastNotificationDiagnostic: StateFlow<String> = _lastNotificationDiagnostic.asStateFlow()
+
     private val lock = Any()
     private var lastSender: String? = null
     private var lastAmountCents: Long = -1L
@@ -39,6 +47,16 @@ class YapeRepository(context: Context) {
 
     init {
         refresh()
+    }
+
+    fun setListenerConnected(connected: Boolean) {
+        _isListenerConnected.value = connected
+    }
+
+    fun recordNotificationDiagnostic(summary: String) {
+        val clean = summary.take(220)
+        prefs.edit().putString(KEY_LAST_DIAGNOSTIC, clean).apply()
+        _lastNotificationDiagnostic.value = clean
     }
 
     fun refresh() {
@@ -142,6 +160,7 @@ class YapeRepository(context: Context) {
         private const val KEY_PLIN_ENABLED = "plin_enabled"
         private const val KEY_BACKGROUND_MODE = "background_mode_enabled"
         private const val KEY_VOICE_PRESET = "voice_preset"
+        private const val KEY_LAST_DIAGNOSTIC = "last_notif_diagnostic"
         private const val DUPLICATE_WINDOW_MS = 10_000L
     }
 }

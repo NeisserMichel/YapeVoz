@@ -124,4 +124,34 @@ class YapeNotificationParserTest {
             )
         )
     }
+
+    @Test
+    fun `parses small centimos amounts with dot or comma and fallback`() {
+        val dotTen = YapeNotificationParser.parse(
+            title = "Confirmación de Pago",
+            body = "Yape! Keyla Perez te envió un pago por S/ 0.10. El cód. de seguridad es: 412"
+        )
+        assertNotNull(dotTen)
+        assertEquals("Keyla Perez", dotTen!!.senderName)
+        assertEquals(10L, dotTen.amountCents)
+        assertEquals(
+            "Keyla Perez te yapeó 10 céntimos",
+            YapeNotificationParser.buildAnnouncementText(dotTen.senderName, dotTen.amountCents)
+        )
+
+        val commaTen = YapeNotificationParser.parse(
+            title = "Yape!",
+            body = "Keyla Perez te envió S/ 0,10"
+        )
+        assertNotNull(commaTen)
+        assertEquals("Keyla Perez", commaTen!!.senderName)
+        assertEquals(10L, commaTen.amountCents)
+
+        val fallback = YapeNotificationParser.parse(
+            title = "Confirmación de Pago",
+            body = "¡Nuevo ingreso recibido! Pago por S/ 0.10 confirmado."
+        )
+        assertNotNull(fallback)
+        assertEquals(10L, fallback!!.amountCents)
+    }
 }

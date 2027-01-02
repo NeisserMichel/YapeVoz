@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import com.yapevoz.app.service.YapeNotificationListenerService
 
 object NotificationPermissionUtils {
@@ -25,6 +26,16 @@ object NotificationPermissionUtils {
         return enabledListeners.split(":").any { entry ->
             entry.equals(expectedComponent, ignoreCase = true) ||
                 entry.contains(context.packageName, ignoreCase = true)
+        }
+    }
+
+    fun requestListenerRebind(context: Context) {
+        try {
+            NotificationListenerService.requestRebind(
+                ComponentName(context, YapeNotificationListenerService::class.java)
+            )
+        } catch (_: Exception) {
+            // Safe no-op if listener is not enabled yet
         }
     }
 
